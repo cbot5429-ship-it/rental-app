@@ -6,6 +6,7 @@ import '../providers/favorites_providers.dart';
 import '../providers/service_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/common/app_back_button.dart';
 import '../widgets/common/app_components.dart';
 import '../widgets/property_card.dart';
 
@@ -17,7 +18,10 @@ class FavoritesScreen extends ConsumerWidget {
     final async = ref.watch(favoritesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Favorites')),
+      appBar: AppBar(
+        leading: const AppBackButton(),
+        title: const Text('My Favorites'),
+      ),
       body: async.when(
         loading: () => const AppLoading(),
         error: (error, _) =>

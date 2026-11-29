@@ -38,7 +38,6 @@ class _FullScreenGalleryState extends State<FullScreenGallery> {
     super.dispose();
   }
 
-  @override
   void _close() {
     if (!context.mounted) return;
     // Use a URL-backed route change, not Navigator.pop, so the address bar and
@@ -59,36 +58,83 @@ class _FullScreenGalleryState extends State<FullScreenGallery> {
         appBar: AppBar(
           backgroundColor: Colors.black,
           foregroundColor: Colors.white,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'Back',
+            onPressed: _close,
+          ),
           title: Text('${_current + 1} / ${widget.images.length}'),
           centerTitle: true,
         ),
-        body: PageView.builder(
-          controller: _controller,
-          itemCount: widget.images.length,
-          onPageChanged: (i) => setState(() => _current = i),
-          itemBuilder: (_, i) {
-            return InteractiveViewer(
-              minScale: 0.5,
-              maxScale: 4.0,
-              child: Center(
-                child: Semantics(
-                  label: 'Photo ${i + 1} of ${widget.images.length}',
-                  child: CachedNetworkImage(
-                    imageUrl: widget.images[i],
-                    fit: BoxFit.contain,
-                    placeholder: (_, _) => const Center(
-                      child: CircularProgressIndicator(color: Colors.white),
+        body: Stack(
+          children: [
+            PageView.builder(
+              controller: _controller,
+              itemCount: widget.images.length,
+              onPageChanged: (i) => setState(() => _current = i),
+              itemBuilder: (_, i) {
+                return InteractiveViewer(
+                  minScale: 0.5,
+                  maxScale: 4.0,
+                  child: Center(
+                    child: Semantics(
+                      label: 'Photo ${i + 1} of ${widget.images.length}',
+                      child: CachedNetworkImage(
+                        imageUrl: widget.images[i],
+                        fit: BoxFit.contain,
+                        placeholder: (_, _) => const Center(
+                          child: CircularProgressIndicator(color: Colors.white),
+                        ),
+                        errorWidget: (_, _, _) => const Icon(
+                          Icons.broken_image_outlined,
+                          color: Colors.white,
+                          size: 64,
+                        ),
+                      ),
                     ),
-                    errorWidget: (_, _, _) => const Icon(
-                      Icons.broken_image_outlined,
+                  ),
+                );
+              },
+            ),
+            if (widget.images.length > 1 && _current > 0)
+              Positioned(
+                left: 8,
+                top: 0,
+                bottom: 0,
+                child: Center(
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new,
                       color: Colors.white,
-                      size: 64,
+                    ),
+                    tooltip: 'Previous photo',
+                    onPressed: () => _controller.previousPage(
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeInOut,
                     ),
                   ),
                 ),
               ),
-            );
-          },
+            if (widget.images.length > 1 && _current < widget.images.length - 1)
+              Positioned(
+                right: 8,
+                top: 0,
+                bottom: 0,
+                child: Center(
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.arrow_forward_ios,
+                      color: Colors.white,
+                    ),
+                    tooltip: 'Next photo',
+                    onPressed: () => _controller.nextPage(
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeInOut,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

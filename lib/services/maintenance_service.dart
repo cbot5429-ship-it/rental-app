@@ -8,13 +8,43 @@ class MaintenanceService {
 
   final SupabaseClient _db;
 
+  /// Whether the current user is a tenant of [propertyId] (has an approved
+  /// rental request for a rent listing). Used to gate maintenance requests.
+  Future<bool> isTenant(String propertyId) async {
+    final uid = AuthSession.idOrNull();
+    if (uid == null) return false;
+    try {
+      final row = await _db
+          .from('rental_requests')
+          .select('id')
+          .eq('property_id', propertyId)
+          .eq('client_id', uid)
+          .eq('status', 'approved')
+          .limit(1)
+          .maybeSingle();
+      if (row == null) return false;
+      final prop = await _db
+          .from('properties')
+          .select('listing_type')
+          .eq('id', propertyId)
+          .maybeSingle();
+      return prop?['listing_type'] == 'rent';
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> submitRequest({
     required String propertyId,
     required String ownerId,
     required String issue,
   }) async {
     final uid = AuthSession.idOrNull();
-    if (uid == null) return;
+    if (uid == null) throw Exception('Not signed in');
+    final tenant = await isTenant(propertyId);
+    if (!tenant) {
+      throw Exception('Only current tenants can request maintenance');
+    }
     await _db.from('maintenance_requests').insert({
       'property_id': propertyId,
       'client_id': uid,

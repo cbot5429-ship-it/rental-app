@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -5,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../main.dart' show supabase;
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/common/app_back_button.dart';
 import '../widgets/common/app_components.dart';
 
 // ============================================================
@@ -54,10 +56,15 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
     try {
-      await supabase.auth.resetPasswordForEmail(_emailCtrl.text.trim());
+      await supabase.auth.resetPasswordForEmail(
+        _emailCtrl.text.trim(),
+        redirectTo: kIsWeb ? Uri.base.origin : null,
+      );
       _showInfo('Password reset link sent. Check your email.');
-    } catch (_) {
-      _showError('Could not send the reset email.');
+    } on AuthException catch (e) {
+      _showError(e.message);
+    } catch (e) {
+      _showError('Could not send the reset email: $e');
     }
   }
 
@@ -246,12 +253,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
         // Navigate declaratively instead of popping: the URL and router stack
         // must change together, and any overlay on this route is disposed as
         // part of the route change.
+        if (!mounted) return;
         final from = GoRouterState.of(context).uri.queryParameters['from'];
         final destination =
             (from != null && from.startsWith('/') && !from.startsWith('//'))
             ? from
             : '/home';
-        if (mounted) context.go(destination);
+        context.go(destination);
       }
     } on AuthException catch (e) {
       _showError(e.message);
@@ -278,6 +286,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(to: '/login'),
         title: Row(
           children: [
             const AppLogo(size: 28),

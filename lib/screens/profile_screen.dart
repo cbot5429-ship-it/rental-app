@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +11,7 @@ import '../providers/service_providers.dart';
 import '../services/auth_session.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/common/app_back_button.dart';
 import '../widgets/common/app_components.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -97,7 +99,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   Future<void> _sendPasswordResetEmail() async {
     if (_email == null) return;
     try {
-      await supabase.auth.resetPasswordForEmail(_email!);
+      await supabase.auth.resetPasswordForEmail(
+        _email!,
+        redirectTo: kIsWeb ? Uri.base.origin : null,
+      );
       if (!mounted) return;
       await showDialog<void>(
         context: context,
@@ -116,7 +121,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
       );
     } catch (error) {
-      if (mounted) showErrorSnack(context, 'Could not send reset email');
+      if (mounted)
+        showErrorSnack(context, 'Could not send reset email: $error');
     }
   }
 
@@ -147,7 +153,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     if (_loadError != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('My Profile')),
+        appBar: AppBar(
+          leading: const AppBackButton(),
+          title: const Text('My Profile'),
+        ),
         body: AppErrorState(
           message: _loadError,
           onRetry: () {
@@ -162,7 +171,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Profile')),
+      appBar: AppBar(
+        leading: const AppBackButton(),
+        title: const Text('My Profile'),
+      ),
       body: AppContent(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.lg),

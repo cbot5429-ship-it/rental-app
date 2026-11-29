@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../main.dart' show supabase;
 import '../models/property_filter.dart';
+import '../providers/favorites_providers.dart';
 import '../providers/profile_providers.dart';
 import '../providers/property_search_providers.dart';
 import '../theme/app_colors.dart';
@@ -93,6 +94,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     // Carousel is intentionally independent of the global search filter.
     final featuredAsync = ref.watch(featuredPropertiesProvider(listingType));
+
+    // Reorder the featured carousel when favorites change.
+    ref.listen(favoritesProvider, (prev, next) {
+      for (final type in ['rent', 'buy', 'commercial']) {
+        ref.invalidate(featuredPropertiesProvider(type));
+      }
+    });
 
     return Scaffold(
       backgroundColor: context.palette.canvas,
@@ -195,33 +203,54 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     const SizedBox(height: AppSpacing.xl),
 
-                    // Search bar
-                    TextField(
-                      controller: _searchCtrl,
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: (val) {
-                        _navigateToSearch(val);
-                        _searchCtrl.clear();
-                      },
-                      decoration: InputDecoration(
-                        hintText: _placeholders[_selectedTab],
-                        hintStyle: text.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                    // Search bar + browse button
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _searchCtrl,
+                            textInputAction: TextInputAction.search,
+                            onSubmitted: (val) {
+                              _navigateToSearch(val);
+                              _searchCtrl.clear();
+                            },
+                            decoration: InputDecoration(
+                              hintText: _placeholders[_selectedTab],
+                              hintStyle: text.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              prefixIcon: Icon(
+                                Icons.search,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              filled: true,
+                              fillColor: scheme.surfaceContainer,
+                              border: OutlineInputBorder(
+                                borderRadius: AppRadius.rLg,
+                                borderSide: BorderSide.none,
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: AppSpacing.lg,
+                              ),
+                            ),
+                          ),
                         ),
-                        prefixIcon: Icon(
-                          Icons.search,
-                          color: scheme.onSurfaceVariant,
+                        const SizedBox(width: AppSpacing.sm),
+                        FilledButton.icon(
+                          onPressed: () {
+                            _navigateToSearch(_searchCtrl.text);
+                            _searchCtrl.clear();
+                          },
+                          icon: const Icon(Icons.travel_explore),
+                          label: const Text('Browse'),
+                          style: FilledButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.lg,
+                              vertical: AppSpacing.lg,
+                            ),
+                          ),
                         ),
-                        filled: true,
-                        fillColor: scheme.surfaceContainer,
-                        border: OutlineInputBorder(
-                          borderRadius: AppRadius.rLg,
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.lg,
-                        ),
-                      ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.md),
 
@@ -381,6 +410,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             onTap: () {
               Navigator.pop(context);
               context.go('/inbox');
+            },
+          ),
+          _drawerTile(
+            context,
+            icon: Icons.favorite,
+            title: 'My Favorites',
+            onTap: () {
+              Navigator.pop(context);
+              context.go('/favorites');
+            },
+          ),
+          _drawerTile(
+            context,
+            icon: Icons.compare_arrows,
+            title: 'Compare Properties',
+            onTap: () {
+              Navigator.pop(context);
+              context.go('/compare');
             },
           ),
           _drawerTile(

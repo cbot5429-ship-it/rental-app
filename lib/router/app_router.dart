@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/property.dart';
+import '../providers/password_recovery.dart';
 import '../providers/service_providers.dart';
 import '../screens/add_property_screen.dart';
 import '../screens/admin_dashboard_screen.dart';
@@ -21,17 +22,25 @@ import '../screens/my_requests_screen.dart';
 import '../screens/owner_dashboard_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/property_detail_screen.dart';
+import '../screens/reset_password_screen.dart';
 import '../screens/property_list_screen.dart';
 import '../theme/app_spacing.dart';
 import '../widgets/common/app_components.dart';
 
 /// Notifies [GoRouter] whenever the Supabase auth state changes so redirects
 /// (login -> home, logout -> login) happen without a manual navigation call.
+
 final ValueNotifier<int> authRevision = ValueNotifier<int>(0);
 
 void initAuthListener() {
-  Supabase.instance.client.auth.onAuthStateChange.listen((_) {
+  Supabase.instance.client.auth.onAuthStateChange.listen((data) {
     authRevision.value++;
+    if (data.event == AuthChangeEvent.passwordRecovery) {
+      passwordRecoveryMode.value = true;
+    }
+    if (data.event == AuthChangeEvent.signedOut) {
+      passwordRecoveryMode.value = false;
+    }
   });
 }
 
@@ -44,6 +53,12 @@ final GoRouter appRouter = GoRouter(
     final location = state.matchedLocation;
     final loggingIn = location == '/login' || location == '/signup';
 
+    if (passwordRecoveryMode.value && location != '/reset-password') {
+      return '/reset-password';
+    }
+    if (!passwordRecoveryMode.value && location == '/reset-password') {
+      return loggedIn ? '/' : '/login';
+    }
     // The landing page is public: first-time visitors can understand the app
     // before they are asked to sign in.
     final isPublic = location == '/' || loggingIn;
@@ -65,6 +80,10 @@ final GoRouter appRouter = GoRouter(
   routes: [
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     GoRoute(path: '/signup', builder: (context, state) => const SignUpScreen()),
+    GoRoute(
+      path: '/reset-password',
+      builder: (context, state) => const ResetPasswordScreen(),
+    ),
     GoRoute(path: '/', builder: (context, state) => const LandingScreen()),
     GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
     GoRoute(
@@ -210,7 +229,13 @@ class _PropertyDetailLoaderState extends ConsumerState<_PropertyDetailLoader> {
         }
         if (snapshot.hasError || !snapshot.hasData) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Property')),
+            appBar: AppBar(
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => context.go('/properties'),
+              ),
+              title: const Text('Property'),
+            ),
             body: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

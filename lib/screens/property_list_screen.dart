@@ -8,9 +8,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/property.dart';
 import '../models/property_filter.dart';
 import '../providers/compare_providers.dart';
+import '../providers/favorites_providers.dart';
 import '../providers/property_search_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/common/app_back_button.dart';
 import '../widgets/common/app_components.dart';
 import '../widgets/filter_sheet.dart';
 import '../widgets/property_card.dart';
@@ -70,6 +72,13 @@ class _PropertyListScreenState extends ConsumerState<PropertyListScreen> {
     await prefs.setString('last_search', query);
   }
 
+  void _submitSearch() {
+    ref.read(propertyFilterProvider.notifier).state = ref
+        .read(propertyFilterProvider)
+        .copyWith(searchQuery: _searchCtrl.text);
+    _saveSearch(_searchCtrl.text);
+  }
+
   Future<void> _openFilters() async {
     final current = ref.read(propertyFilterProvider);
     final result = await showFilterSheet(context, current);
@@ -105,17 +114,18 @@ class _PropertyListScreenState extends ConsumerState<PropertyListScreen> {
     final loadingMore = ref.watch(propertyListLoadingMoreProvider);
     final compareList = ref.watch(compareProvider).value ?? const <Property>[];
 
+    // Reorder the list when favorites change so favourited items jump ahead.
+    ref.listen(favoritesProvider, (prev, next) {
+      ref.invalidate(propertyListProvider);
+    });
+
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         title: TextField(
           controller: _searchCtrl,
           textInputAction: TextInputAction.search,
-          onSubmitted: (_) {
-            ref.read(propertyFilterProvider.notifier).state = ref
-                .read(propertyFilterProvider)
-                .copyWith(searchQuery: _searchCtrl.text);
-            _saveSearch(_searchCtrl.text);
-          },
+          onSubmitted: (_) => _submitSearch(),
           decoration: InputDecoration(
             hintText: 'Search locality, name or pincode...',
             filled: true,
@@ -129,6 +139,11 @@ class _PropertyListScreenState extends ConsumerState<PropertyListScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: 'Search',
+            icon: const Icon(Icons.search),
+            onPressed: _submitSearch,
+          ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.sort),
             tooltip: 'Sort',

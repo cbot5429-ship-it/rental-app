@@ -7,6 +7,7 @@ import '../main.dart' show supabase;
 import '../providers/inbox_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/common/app_back_button.dart';
 import '../widgets/common/app_components.dart';
 
 class InboxScreen extends ConsumerWidget {
@@ -20,7 +21,10 @@ class InboxScreen extends ConsumerWidget {
     final text = context.texts;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Inbox')),
+      appBar: AppBar(
+        leading: const AppBackButton(),
+        title: const Text('Inbox'),
+      ),
       body: async.when(
         loading: () => const AppLoading(),
         error: (error, _) =>

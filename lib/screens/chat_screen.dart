@@ -8,6 +8,7 @@ import '../providers/service_providers.dart';
 import '../services/auth_session.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/common/app_back_button.dart';
 import '../widgets/common/app_components.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
@@ -120,7 +121,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final scheme = context.colors;
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.otherName), centerTitle: true),
+      appBar: AppBar(
+        leading: const AppBackButton(to: '/inbox'),
+        title: Text(widget.otherName),
+        centerTitle: true,
+      ),
       body: Column(
         children: [
           Expanded(

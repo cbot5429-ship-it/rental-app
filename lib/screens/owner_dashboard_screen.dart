@@ -9,6 +9,7 @@ import '../providers/service_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../utils/currency_format.dart';
+import '../widgets/common/app_back_button.dart';
 import '../widgets/common/app_components.dart';
 
 class OwnerDashboardScreen extends ConsumerStatefulWidget {
@@ -81,6 +82,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen>
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         title: const Text('Owner Dashboard'),
         bottom: TabBar(
           controller: _tabController,

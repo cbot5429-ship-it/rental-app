@@ -10,6 +10,7 @@ import '../providers/service_providers.dart';
 import '../services/auth_session.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/common/app_back_button.dart';
 import '../widgets/common/app_components.dart';
 
 class AddPropertyScreen extends ConsumerStatefulWidget {
@@ -96,7 +97,10 @@ class _AddPropertyScreenState extends ConsumerState<AddPropertyScreen> {
     final scheme = context.colors;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('List Your Property')),
+      appBar: AppBar(
+        leading: const AppBackButton(),
+        title: const Text('List Your Property'),
+      ),
       body: AppContent(
         maxWidth: 720,
         child: SingleChildScrollView(

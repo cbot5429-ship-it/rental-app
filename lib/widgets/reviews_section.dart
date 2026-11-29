@@ -24,6 +24,15 @@ class _ReviewsSectionState extends ConsumerState<ReviewsSection> {
     _reload();
   }
 
+  @override
+  void didUpdateWidget(covariant ReviewsSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.propertyId != widget.propertyId) {
+      _summary = null;
+      _reload();
+    }
+  }
+
   void _reload() {
     _future = ref.read(reviewServiceProvider).fetch(widget.propertyId);
     ref.read(reviewServiceProvider).summary(widget.propertyId).then((s) {

@@ -6,6 +6,7 @@ import '../providers/admin_reports_providers.dart';
 import '../services/admin_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/common/app_back_button.dart';
 import '../widgets/common/app_components.dart';
 
 /// Phase 4 operations home. Everything on this screen comes from the
@@ -25,6 +26,7 @@ class AdminDashboardScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(),
         title: const Text('Admin Dashboard'),
         actions: [
           IconButton(

@@ -9,11 +9,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../main.dart' show supabase;
 import '../models/property.dart';
+import '../providers/favorites_providers.dart';
 import '../providers/service_providers.dart';
 import '../services/auth_session.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../utils/currency_format.dart';
+import '../utils/clipboard_copy_stub.dart'
+    if (dart.library.html) '../utils/clipboard_copy_web.dart';
+import '../widgets/common/app_back_button.dart';
 import '../widgets/common/app_components.dart';
 import '../widgets/property_card.dart';
 import '../widgets/reviews_section.dart';
@@ -40,6 +44,19 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     _checkFav();
   }
 
+  @override
+  void didUpdateWidget(covariant PropertyDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.property.id != widget.property.id) {
+      _currentPage = 0;
+      _isFav = false;
+      if (_pageController.hasClients) {
+        _pageController.jumpToPage(0);
+      }
+      _checkFav();
+    }
+  }
+
   Future<void> _checkFav() async {
     final fav = await ref
         .read(favoriteServiceProvider)
@@ -52,6 +69,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     setState(() => _isFav = !_isFav);
     try {
       await ref.read(favoriteServiceProvider).toggle(widget.property.id);
+      ref.invalidate(favoritesProvider);
     } catch (_) {
       if (mounted) setState(() => _isFav = !_isFav);
     }
@@ -63,24 +81,75 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
     if (mounted) showSuccessSnack(context, 'Link copied to clipboard');
   }
 
-  Future<void> _callOwner() async {
+  Future<void> _showContactDetails() async {
     try {
       final row = await supabase
           .from('profiles')
-          .select('phone')
+          .select('full_name, phone')
           .eq('id', widget.property.ownerId)
           .maybeSingle();
-      final phone = row?['phone']?.toString();
-      if (phone != null && phone.isNotEmpty) {
-        final uri = Uri(scheme: 'tel', path: phone);
-        if (await canLaunchUrl(uri)) {
-          await launchUrl(uri);
-          return;
-        }
-      }
-      if (mounted) showAppSnack(context, 'Phone number not available');
+      final name = row?['full_name']?.toString().trim();
+      final phone = row?['phone']?.toString().trim();
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Contact details'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Owner: ${name?.isNotEmpty == true ? name : 'Unknown'}'),
+              const SizedBox(height: AppSpacing.sm),
+              SelectableText(
+                'Phone: ${phone?.isNotEmpty == true ? phone : 'Not available'}',
+              ),
+              if (phone?.isNotEmpty == true) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Tap and hold the number above to copy, or use the Copy button.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            if (phone?.isNotEmpty == true)
+              TextButton(
+                onPressed: () async {
+                  var copied = false;
+                  try {
+                    await Clipboard.setData(ClipboardData(text: phone!));
+                    copied = true;
+                  } catch (_) {
+                    copied = await copyTextToClipboard(phone!);
+                  }
+                  if (!copied) {
+                    copied = await copyTextToClipboard(phone!);
+                  }
+                  if (context.mounted) {
+                    if (copied) {
+                      showSuccessSnack(context, 'Phone number copied');
+                    } else {
+                      showAppSnack(
+                        context,
+                        'Could not copy; select the number manually',
+                      );
+                    }
+                  }
+                  if (ctx.mounted) Navigator.of(ctx).pop();
+                },
+                child: const Text('Copy'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
     } catch (_) {
-      if (mounted) showAppSnack(context, 'Could not initiate call');
+      if (mounted) showAppSnack(context, 'Could not load contact details');
     }
   }
 
@@ -132,7 +201,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
       showSuccessSnack(context, 'Maintenance request sent');
     } catch (error) {
       if (!mounted) return;
-      showErrorSnack(context, 'Could not send request');
+      showErrorSnack(context, '$error');
     }
   }
 
@@ -272,6 +341,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
             pinned: true,
             backgroundColor: scheme.surface,
             surfaceTintColor: Colors.transparent,
+            leading: const AppBackButton(),
             actions: [
               IconButton(
                 icon: Icon(
@@ -564,22 +634,24 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                       width: double.infinity,
                       height: 52,
                       child: OutlinedButton.icon(
-                        onPressed: _callOwner,
-                        icon: const Icon(Icons.phone_outlined),
-                        label: const Text('Call Owner'),
+                        onPressed: _showContactDetails,
+                        icon: const Icon(Icons.contact_phone_outlined),
+                        label: const Text('Contact Details'),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Row(
                       children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            icon: const Icon(Icons.build_outlined, size: 18),
-                            label: const Text('Maintenance'),
-                            onPressed: _showMaintenanceDialog,
+                        if (widget.property.listingType == 'rent') ...[
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              icon: const Icon(Icons.build_outlined, size: 18),
+                              label: const Text('Maintenance'),
+                              onPressed: _showMaintenanceDialog,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: AppSpacing.md),
+                          const SizedBox(width: AppSpacing.md),
+                        ],
                         Expanded(
                           child: OutlinedButton.icon(
                             icon: Icon(

@@ -5,6 +5,7 @@ import '../providers/rental_request_providers.dart';
 import '../providers/service_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/common/app_back_button.dart';
 import '../widgets/common/app_components.dart';
 
 class IncomingRequestsScreen extends ConsumerWidget {
@@ -25,7 +26,10 @@ class IncomingRequestsScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Incoming Requests')),
+      appBar: AppBar(
+        leading: const AppBackButton(to: '/owner'),
+        title: const Text('Incoming Requests'),
+      ),
       body: async.when(
         loading: () => const AppLoading(),
         error: (error, _) => AppErrorState(

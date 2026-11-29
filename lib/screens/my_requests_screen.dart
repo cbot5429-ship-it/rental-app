@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/rental_request_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../widgets/common/app_back_button.dart';
 import '../widgets/common/app_components.dart';
 
 class MyRequestsScreen extends ConsumerWidget {
@@ -14,7 +15,10 @@ class MyRequestsScreen extends ConsumerWidget {
     final async = ref.watch(myRequestsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('My Rental Requests')),
+      appBar: AppBar(
+        leading: const AppBackButton(),
+        title: const Text('My Rental Requests'),
+      ),
       body: async.when(
         loading: () => const AppLoading(),
         error: (error, _) =>

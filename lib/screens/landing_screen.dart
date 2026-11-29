@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -12,8 +13,6 @@ import '../widgets/common/app_components.dart';
 /// property data, so opening the app is calm and fast on mobile and web.
 class LandingScreen extends StatelessWidget {
   const LandingScreen({super.key});
-
-  void _open(BuildContext context, String location) => context.go(location);
 
   @override
   Widget build(BuildContext context) {
@@ -82,7 +81,12 @@ class _LandingHeader extends StatelessWidget {
         ),
         SizedBox(width: compact ? AppSpacing.xs : AppSpacing.sm),
         FilledButton(
-          onPressed: () => context.go('/signup?from=%2Fhome'),
+          onPressed: () async {
+            // Ensure a brand-new account is created instead of reusing the
+            // currently signed-in session.
+            await Supabase.instance.client.auth.signOut();
+            if (context.mounted) context.go('/signup?from=%2Fhome');
+          },
           child: Text(compact ? 'Join' : 'Get started'),
         ),
       ],

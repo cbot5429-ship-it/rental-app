@@ -44,7 +44,13 @@ class PropertyListNotifier extends AsyncNotifier<List<Property>> {
         .search(_filter, limit: pageSize);
     _offset = rows.length;
     if (rows.length < pageSize) _hasMore = false;
-    return rows.map(Property.fromJson).toList();
+
+    // Favourited listings are surfaced first within the same category/filter.
+    final favIds = await _favoriteIds(ref);
+    final props = rows.map(Property.fromJson).toList();
+    final favs = props.where((p) => favIds.contains(p.id)).toList();
+    final rest = props.where((p) => !favIds.contains(p.id)).toList();
+    return [...favs, ...rest];
   }
 
   /// Appends the next page. Safe to call repeatedly (scroll events fire often).
@@ -60,8 +66,13 @@ class PropertyListNotifier extends AsyncNotifier<List<Property>> {
       _offset += rows.length;
       if (rows.length < pageSize) _hasMore = false;
 
+      final favIds = await _favoriteIds(ref);
+      final props = rows.map(Property.fromJson).toList();
+      final favs = props.where((p) => favIds.contains(p.id)).toList();
+      final rest = props.where((p) => !favIds.contains(p.id)).toList();
+
       final current = state.value ?? const <Property>[];
-      state = AsyncData([...current, ...rows.map(Property.fromJson)]);
+      state = AsyncData([...current, ...favs, ...rest]);
     } finally {
       loading.state = false;
     }
@@ -82,5 +93,21 @@ final featuredPropertiesProvider =
       final rows = await ref
           .read(propertyQueryServiceProvider)
           .featured(listingType);
-      return rows.map(Property.fromJson).toList();
+
+      final favIds = await _favoriteIds(ref);
+      final props = rows.map(Property.fromJson).toList();
+      final favs = props.where((p) => favIds.contains(p.id)).toList();
+      final rest = props.where((p) => !favIds.contains(p.id)).toList();
+      return [...favs, ...rest];
     });
+
+/// Returns the set of property ids the current user has favourited, or an
+/// empty set when not signed in / on failure.
+Future<Set<String>> _favoriteIds(Ref ref) async {
+  try {
+    final rows = await ref.read(favoriteServiceProvider).myFavorites();
+    return rows.map((row) => row['id'].toString()).toSet();
+  } catch (_) {
+    return <String>{};
+  }
+}
