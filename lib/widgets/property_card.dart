@@ -1,17 +1,26 @@
+import 'dart:async';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../services/favorite_service.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class PropertyCard extends StatefulWidget {
-  final Map<String, dynamic> property;
+import '../models/property.dart';
+import '../providers/service_providers.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../utils/currency_format.dart';
+
+class PropertyCard extends ConsumerStatefulWidget {
+  final Property property;
   final VoidCallback? onTap;
   const PropertyCard({super.key, required this.property, this.onTap});
 
   @override
-  State<PropertyCard> createState() => _PropertyCardState();
+  ConsumerState<PropertyCard> createState() => _PropertyCardState();
 }
 
-class _PropertyCardState extends State<PropertyCard> {
+class _PropertyCardState extends ConsumerState<PropertyCard> {
   bool _isFav = false;
 
   @override
@@ -21,14 +30,17 @@ class _PropertyCardState extends State<PropertyCard> {
   }
 
   Future<void> _checkFav() async {
-    final fav = await FavoriteService.isFavorite(widget.property['id']);
+    final fav = await ref
+        .read(favoriteServiceProvider)
+        .isFavorite(widget.property.id);
     if (mounted) setState(() => _isFav = fav);
   }
 
   Future<void> _toggleFav() async {
+    unawaited(HapticFeedback.lightImpact());
     setState(() => _isFav = !_isFav);
     try {
-      await FavoriteService.toggle(widget.property['id']);
+      await ref.read(favoriteServiceProvider).toggle(widget.property.id);
     } catch (_) {
       if (mounted) setState(() => _isFav = !_isFav);
     }
@@ -36,123 +48,288 @@ class _PropertyCardState extends State<PropertyCard> {
 
   @override
   Widget build(BuildContext context) {
-    final images = (widget.property['images'] as List?)?.cast<String>() ?? [];
+    final scheme = Theme.of(context).colorScheme;
+    final palette = context.palette;
+    final property = widget.property;
+    final images = property.images;
     final imageUrl = images.isNotEmpty ? images.first : null;
-    final isRent = widget.property['listing_type'] == 'rent';
+    final isRent = property.listingType == 'rent';
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4))],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: widget.onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Stack(
-              children: [
-                AspectRatio(
-                  aspectRatio: 16 / 10,
-                  child: imageUrl != null
-                      ? CachedNetworkImage(
-                          imageUrl: imageUrl,
-                          fit: BoxFit.cover,
-                          memCacheWidth: 800,
-                          placeholder: (_, __) => Container(color: Colors.grey.shade200),
-                          errorWidget: (_, __, ___) => Container(color: Colors.grey.shade200, child: const Icon(Icons.home)),
-                        )
-                      : Container(color: Colors.grey.shade200, child: const Icon(Icons.home, size: 48)),
-                ),
-                // Type Badge (Buy/Rent)
-                Positioned(
-                  top: 12,
-                  left: 12,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: isRent ? Colors.blue.withOpacity(0.9) : Colors.green.withOpacity(0.9),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      isRent ? 'FOR RENT' : 'FOR SALE',
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-                // Favorite Button
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: CircleAvatar(
-                    backgroundColor: Colors.white.withOpacity(0.9),
-                    child: IconButton(
-                      icon: Icon(_isFav ? Icons.favorite : Icons.favorite_border, color: _isFav ? Colors.red : Colors.grey),
-                      onPressed: _toggleFav,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return Semantics(
+      label:
+          '${property.title}, '
+          '${formatINR(property.pricePerMonth, withSymbol: false)} rupees, '
+          '${property.bedrooms} bedrooms, ${property.bathrooms} bathrooms',
+      button: true,
+      child: Container(
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: AppRadius.rXl,
+          boxShadow: AppElevation.card(palette.shadow),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          widget.property['title'] ?? '', 
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold), 
-                          maxLines: 1, 
-                          overflow: TextOverflow.ellipsis
+                  AspectRatio(
+                    aspectRatio: 16 / 10,
+                    child: imageUrl != null
+                        ? CachedNetworkImage(
+                            imageUrl: imageUrl,
+                            fit: BoxFit.cover,
+                            memCacheWidth: 800,
+                            placeholder: (_, _) =>
+                                Container(color: scheme.surfaceContainerHigh),
+                            errorWidget: (_, _, _) => Container(
+                              color: scheme.surfaceContainerHigh,
+                              child: Icon(
+                                Icons.home,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          )
+                        : Container(
+                            color: scheme.surfaceContainerHigh,
+                            child: Icon(
+                              Icons.home,
+                              size: 48,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                  ),
+                  Positioned(
+                    top: AppSpacing.md,
+                    left: AppSpacing.md,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpacing.sm,
+                            vertical: AppSpacing.xs,
+                          ),
+                          decoration: BoxDecoration(
+                            color:
+                                (isRent ? palette.badgeRent : palette.badgeSale)
+                                    .withValues(alpha: 0.92),
+                            borderRadius: AppRadius.rSm,
+                          ),
+                          child: Text(
+                            isRent ? 'FOR RENT' : 'FOR SALE',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                        if (property.isFeatured) ...[
+                          const SizedBox(width: AppSpacing.xs),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: AppSpacing.xs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: palette.warning.withValues(alpha: 0.92),
+                              borderRadius: AppRadius.rSm,
+                            ),
+                            child: const Text(
+                              'FEATURED',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (property.isAvailable == false)
+                    Positioned(
+                      bottom: AppSpacing.xs,
+                      left: AppSpacing.xs,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                          vertical: AppSpacing.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.danger.withValues(alpha: 0.92),
+                          borderRadius: AppRadius.rSm,
+                        ),
+                        child: const Text(
+                          'UNAVAILABLE',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                          ),
                         ),
                       ),
-                      Text(
-                        '₹${widget.property['price_per_month']}',
-                        style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w900, fontSize: 18),
+                    ),
+                  if (images.length > 1)
+                    Positioned(
+                      bottom: AppSpacing.xs,
+                      right: AppSpacing.xs,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.6),
+                          borderRadius: AppRadius.rSm,
+                        ),
+                        child: Text(
+                          '${images.length} 📷',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const Icon(Icons.location_on, size: 16, color: Colors.grey),
-                      const SizedBox(width: 4),
-                      Expanded(child: Text('${widget.property['city']} - ${widget.property['pincode'] ?? ""}', style: const TextStyle(color: Colors.grey, fontSize: 14))),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  const Divider(height: 1),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      _featureIcon(Icons.bed, '${widget.property['bedrooms']} Beds'),
-                      const SizedBox(width: 16),
-                      _featureIcon(Icons.bathtub, '${widget.property['bathrooms']} Baths'),
-                      const Spacer(),
-                      Text('${widget.property['property_type']}', style: const TextStyle(color: Colors.grey, fontSize: 12, fontWeight: FontWeight.w600)),
-                    ],
+                    ),
+                  Positioned(
+                    top: AppSpacing.sm,
+                    right: AppSpacing.sm,
+                    child: Semantics(
+                      label: _isFav
+                          ? 'Remove from favorites'
+                          : 'Add to favorites',
+                      button: true,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: scheme.surface.withValues(alpha: 0.9),
+                          shape: BoxShape.circle,
+                        ),
+                        child: IconButton(
+                          icon: Icon(
+                            _isFav ? Icons.favorite : Icons.favorite_border,
+                            color: _isFav
+                                ? palette.danger
+                                : scheme.onSurfaceVariant,
+                          ),
+                          onPressed: _toggleFav,
+                          tooltip: _isFav
+                              ? 'Remove from favorites'
+                              : 'Add to favorites',
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
-          ],
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            property.title,
+                            style: Theme.of(context).textTheme.titleSmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          formatINR(property.pricePerMonth),
+                          style: TextStyle(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.location_on,
+                          size: 16,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            '${property.city} - ${property.pincode}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Divider(height: 1, color: scheme.outlineVariant),
+                    const SizedBox(height: AppSpacing.xs),
+                    Wrap(
+                      spacing: AppSpacing.sm,
+                      runSpacing: AppSpacing.xs,
+                      children: [
+                        _featureIcon(
+                          context,
+                          Icons.bed,
+                          '${property.bedrooms} Beds',
+                        ),
+                        _featureIcon(
+                          context,
+                          Icons.bathtub,
+                          '${property.bathrooms} Baths',
+                        ),
+                        if (property.propertyType != null &&
+                            property.propertyType!.isNotEmpty)
+                          Text(
+                            property.propertyType!,
+                            style: Theme.of(context).textTheme.labelSmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _featureIcon(IconData icon, String text) {
+  Widget _featureIcon(BuildContext context, IconData icon, String text) {
+    final scheme = Theme.of(context).colorScheme;
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 18, color: Colors.grey.shade600),
-        const SizedBox(width: 4),
-        Text(text, style: const TextStyle(fontSize: 13, color: Colors.grey)),
+        Icon(icon, size: 14, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 2),
+        Flexible(
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.labelSmall,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       ],
     );
   }

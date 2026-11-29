@@ -1,15 +1,20 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class RentalRequestService {
-  static final _db = Supabase.instance.client;
+import 'auth_session.dart';
 
-  // 1. Client sends a request
-  static Future<void> submitRequest({
+/// Rental request data access. Client-injected for testability.
+class RentalRequestService {
+  RentalRequestService(this._db);
+
+  final SupabaseClient _db;
+
+  Future<void> submitRequest({
     required String propertyId,
     required String ownerId,
     required String message,
   }) async {
-    final uid = _db.auth.currentUser!.id;
+    final uid = AuthSession.idOrNull();
+    if (uid == null) return;
     await _db.from('rental_requests').insert({
       'property_id': propertyId,
       'client_id': uid,
@@ -18,9 +23,9 @@ class RentalRequestService {
     });
   }
 
-  // 2. Client views their sent requests
-  static Future<List<Map<String, dynamic>>> mySentRequests() async {
-    final uid = _db.auth.currentUser!.id;
+  Future<List<Map<String, dynamic>>> mySentRequests() async {
+    final uid = AuthSession.idOrNull();
+    if (uid == null) return const [];
     return await _db
         .from('rental_requests')
         .select('*, properties(title, images)')
@@ -28,18 +33,23 @@ class RentalRequestService {
         .order('created_at', ascending: false);
   }
 
-  // 3. Owner views incoming requests for their properties
-  static Future<List<Map<String, dynamic>>> incomingRequests() async {
-    final uid = _db.auth.currentUser!.id;
+  Future<List<Map<String, dynamic>>> incomingRequests() async {
+    final uid = AuthSession.idOrNull();
+    if (uid == null) return const [];
     return await _db
         .from('rental_requests')
-        .select('*, properties(title), profiles!rental_requests_client_id_fkey(full_name)')
+        .select(
+          '*, properties(title), '
+          'profiles!rental_requests_client_id_fkey(full_name)',
+        )
         .eq('owner_id', uid)
         .order('created_at', ascending: false);
   }
 
-  // 4. Owner approves or rejects
-  static Future<void> updateStatus(String requestId, String newStatus) async {
-    await _db.from('rental_requests').update({'status': newStatus}).eq('id', requestId);
+  Future<void> updateStatus(String requestId, String newStatus) async {
+    await _db
+        .from('rental_requests')
+        .update({'status': newStatus})
+        .eq('id', requestId);
   }
 }

@@ -1,82 +1,129 @@
 import 'package:flutter/material.dart';
-import '../services/rental_request_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class IncomingRequestsScreen extends StatefulWidget {
+import '../providers/rental_request_providers.dart';
+import '../providers/service_providers.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../widgets/common/app_components.dart';
+
+class IncomingRequestsScreen extends ConsumerWidget {
   const IncomingRequestsScreen({super.key});
-  @override
-  State<IncomingRequestsScreen> createState() => _IncomingRequestsScreenState();
-}
-
-class _IncomingRequestsScreenState extends State<IncomingRequestsScreen> {
-  late Future<List<Map<String, dynamic>>> _future;
 
   @override
-  void initState() {
-    super.initState();
-    _future = RentalRequestService.incomingRequests();
-  }
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(incomingRequestsProvider);
 
-  void _refresh() {
-    setState(() => _future = RentalRequestService.incomingRequests());
-  }
+    Future<void> update(String id, String status) async {
+      await ref.read(rentalRequestServiceProvider).updateStatus(id, status);
+      if (!context.mounted) return;
+      showSuccessSnack(
+        context,
+        status == 'approved' ? 'Request approved' : 'Request rejected',
+      );
+      ref.invalidate(incomingRequestsProvider);
+    }
 
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Incoming Requests')),
-      body: FutureBuilder(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-          final items = snapshot.data ?? [];
-          if (items.isEmpty) return const Center(child: Text('No incoming requests yet.'));
+      body: async.when(
+        loading: () => const AppLoading(),
+        error: (error, _) => AppErrorState(
+          onRetry: () => ref.invalidate(incomingRequestsProvider),
+        ),
+        data: (items) {
+          if (items.isEmpty) {
+            return const AppEmptyState(
+              icon: Icons.mark_email_unread_outlined,
+              title: 'No incoming requests',
+              message:
+                  'When someone asks to rent one of your listings, '
+                  'you will see it here.',
+            );
+          }
+          return RefreshIndicator(
+            onRefresh: () async => ref.invalidate(incomingRequestsProvider),
+            child: AppContent(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: ListView.separated(
+                itemCount: items.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: AppSpacing.md),
+                itemBuilder: (context, i) {
+                  final req = items[i];
+                  final status = (req['status'] ?? 'pending').toString();
+                  final clientName = req['profiles']?['full_name'] ?? 'Client';
+                  final isPending = status == 'pending';
+                  final text = context.texts;
 
-          return ListView.builder(
-            itemCount: items.length,
-            itemBuilder: (context, i) {
-              final req = items[i];
-              final status = req['status'] ?? 'pending';
-              final clientName = req['profiles']?['full_name'] ?? 'Client';
-
-              return Card(
-                margin: const EdgeInsets.all(8),
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Property: ${req['properties']?['title']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                      Text('From: $clientName'),
-                      Text('Message: "${req['message']}"', style: const TextStyle(fontStyle: FontStyle.italic)),
-                      const SizedBox(height: 12),
-                      if (status == 'pending')
+                  return AppSurfaceCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            OutlinedButton(
-                              onPressed: () async {
-                                await RentalRequestService.updateStatus(req['id'], 'rejected');
-                                _refresh();
-                              }, 
-                              child: const Text('Reject', style: TextStyle(color: Colors.red))
+                            AppAvatar(name: clientName, radius: 18),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    clientName,
+                                    style: text.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    req['properties']?['title'] ?? 'Property',
+                                    style: text.bodySmall?.copyWith(
+                                      color: context.colors.onSurfaceVariant,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
                             ),
-                            const SizedBox(width: 8),
-                            FilledButton(
-                              onPressed: () async {
-                                await RentalRequestService.updateStatus(req['id'], 'approved');
-                                _refresh();
-                              }, 
-                              child: const Text('Approve')
-                            ),
+                            AppStatusChip.fromStatus(status),
                           ],
-                        )
-                      else
-                        Text('Status: ${status.toUpperCase()}', style: TextStyle(fontWeight: FontWeight.bold, color: status == 'approved' ? Colors.green : Colors.red)),
-                    ],
-                  ),
-                ),
-              );
-            },
+                        ),
+                        if ((req['message'] ?? '')
+                            .toString()
+                            .trim()
+                            .isNotEmpty) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            '"${req['message']}"',
+                            style: text.bodySmall?.copyWith(
+                              fontStyle: FontStyle.italic,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                        if (isPending) ...[
+                          const SizedBox(height: AppSpacing.lg),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              OutlinedButton(
+                                onPressed: () => update(req['id'], 'rejected'),
+                                child: const Text('Reject'),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              FilledButton(
+                                onPressed: () => update(req['id'], 'approved'),
+                                child: const Text('Approve'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
           );
         },
       ),

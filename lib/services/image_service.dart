@@ -1,35 +1,63 @@
 import 'dart:typed_data';
+
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+/// Picking and uploading listing photos. Client and picker are injectable so
+/// tests can supply fakes.
 class ImageService {
-  static final _db = Supabase.instance.client;
-  static final _picker = ImagePicker();
+  ImageService(this._db, {ImagePicker? picker})
+    : _picker = picker ?? ImagePicker();
 
-    static Future<XFile?> pickSingle() async {
-    return await _picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
-  }
+  final SupabaseClient _db;
+  final ImagePicker _picker;
 
-  static Future<List<XFile>> pickMultiple() async {
-    // Pick up to 5 images
-    return await _picker.pickMultiImage(imageQuality: 70, limit: 5);
-  }
+  Future<XFile?> pickSingle() =>
+      _picker.pickImage(source: ImageSource.gallery, imageQuality: 70);
 
-  static Future<List<String>> uploadAll(List<XFile> files, String ownerId) async {
+  Future<List<XFile>> pickMultiple() =>
+      _picker.pickMultiImage(imageQuality: 70, limit: 5);
+
+  Future<List<String>> uploadAll(List<XFile> files, String ownerId) async {
     final urls = <String>[];
     for (final f in files) {
       final Uint8List bytes = await f.readAsBytes();
-      // Create a unique filename
-      final path = '$ownerId/${DateTime.now().microsecondsSinceEpoch}_${f.name}';
-      
-      await _db.storage.from('property-images').uploadBinary(
+      // Keep the real extension so the storage object and its public URL
+      // agree on the file type, then send the matching MIME type.
+      final extension = _extension(f.name);
+      final baseName = f.name
+          .replaceAll(RegExp(r'\.[^.]+$'), '')
+          .replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      final path =
+          '$ownerId/${DateTime.now().microsecondsSinceEpoch}_$baseName.$extension';
+
+      await _db.storage
+          .from('property-images')
+          .uploadBinary(
             path,
             bytes,
-            fileOptions: const FileOptions(contentType: 'image/jpeg'),
+            fileOptions: FileOptions(contentType: _mimeFor(extension)),
           );
-          
+
       urls.add(_db.storage.from('property-images').getPublicUrl(path));
     }
     return urls;
   }
+
+  /// Lower-case file extension without the leading dot.
+  static String _extension(String name) {
+    final dot = name.lastIndexOf('.');
+    if (dot < 0 || dot == name.length - 1) return 'jpg';
+    return name.substring(dot + 1).toLowerCase();
+  }
+
+  /// Maps common photo formats to their MIME type. Defaults to JPEG so an
+  /// unknown extension still produces a usable image URL.
+  static String _mimeFor(String extension) => switch (extension) {
+    'png' => 'image/png',
+    'webp' => 'image/webp',
+    'gif' => 'image/gif',
+    'heic' || 'heif' => 'image/heic',
+    _ => 'image/jpeg',
+  };
 }

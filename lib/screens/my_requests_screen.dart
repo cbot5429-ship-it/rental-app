@@ -1,45 +1,72 @@
 import 'package:flutter/material.dart';
-import '../services/rental_request_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class MyRequestsScreen extends StatefulWidget {
+import '../providers/rental_request_providers.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../widgets/common/app_components.dart';
+
+class MyRequestsScreen extends ConsumerWidget {
   const MyRequestsScreen({super.key});
-  @override
-  State<MyRequestsScreen> createState() => _MyRequestsScreenState();
-}
-
-class _MyRequestsScreenState extends State<MyRequestsScreen> {
-  late Future<List<Map<String, dynamic>>> _future;
 
   @override
-  void initState() {
-    super.initState();
-    _future = RentalRequestService.mySentRequests();
-  }
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(myRequestsProvider);
 
-  @override
-  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('My Rental Requests')),
-      body: FutureBuilder(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-          final items = snapshot.data ?? [];
-          if (items.isEmpty) return const Center(child: Text('You have not made any requests yet.'));
-
-          return ListView.builder(
-            itemCount: items.length,
-            itemBuilder: (context, i) {
-              final req = items[i];
-              final status = req['status'] ?? 'pending';
-              Color statusColor = status == 'approved' ? Colors.green : status == 'rejected' ? Colors.red : Colors.orange;
-
-              return ListTile(
-                title: Text(req['properties']?['title'] ?? 'Property'),
-                subtitle: Text('Status: ${status.toUpperCase()}', style: TextStyle(color: statusColor, fontWeight: FontWeight.bold)),
-                trailing: const Icon(Icons.chevron_right),
-              );
-            },
+      body: async.when(
+        loading: () => const AppLoading(),
+        error: (error, _) =>
+            AppErrorState(onRetry: () => ref.invalidate(myRequestsProvider)),
+        data: (items) {
+          if (items.isEmpty) {
+            return const AppEmptyState(
+              icon: Icons.assignment_outlined,
+              title: 'No requests yet',
+              message: 'Requests you send to property owners will appear here.',
+            );
+          }
+          return RefreshIndicator(
+            onRefresh: () async => ref.invalidate(myRequestsProvider),
+            child: AppContent(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: ListView.separated(
+                itemCount: items.length,
+                separatorBuilder: (_, _) =>
+                    const SizedBox(height: AppSpacing.md),
+                itemBuilder: (context, i) {
+                  final req = items[i];
+                  final status = (req['status'] ?? 'pending').toString();
+                  return AppSurfaceCard(
+                    padding: EdgeInsets.zero,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                        vertical: AppSpacing.xs,
+                      ),
+                      leading: Icon(
+                        Icons.home_work_outlined,
+                        color: context.colors.primary,
+                      ),
+                      title: Text(
+                        req['properties']?['title'] ?? 'Property',
+                        style: context.texts.titleSmall,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.sm),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: AppStatusChip.fromStatus(status),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
           );
         },
       ),

@@ -1,10 +1,14 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class ReviewService {
-  static final _db = Supabase.instance.client;
+import 'auth_session.dart';
 
-  // Fetch all reviews for a property
-  static Future<List<Map<String, dynamic>>> fetch(String propertyId) async {
+/// Property review data access. Client-injected for testability.
+class ReviewService {
+  ReviewService(this._db);
+
+  final SupabaseClient _db;
+
+  Future<List<Map<String, dynamic>>> fetch(String propertyId) async {
     return await _db
         .from('reviews')
         .select('*, profiles(full_name, avatar_url)')
@@ -12,8 +16,7 @@ class ReviewService {
         .order('created_at', ascending: false);
   }
 
-  // Fetch the average rating summary
-  static Future<Map<String, dynamic>?> summary(String propertyId) async {
+  Future<Map<String, dynamic>?> summary(String propertyId) async {
     return await _db
         .from('property_ratings')
         .select()
@@ -21,13 +24,13 @@ class ReviewService {
         .maybeSingle();
   }
 
-  // Submit or update a review
-  static Future<void> submit({
+  Future<void> submit({
     required String propertyId,
     required int rating,
     String? comment,
   }) async {
-    final uid = _db.auth.currentUser!.id;
+    final uid = AuthSession.idOrNull();
+    if (uid == null) return;
     await _db.from('reviews').upsert({
       'property_id': propertyId,
       'reviewer_id': uid,

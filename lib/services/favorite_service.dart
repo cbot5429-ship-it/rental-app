@@ -1,10 +1,16 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-class FavoriteService {
-  static final _db = Supabase.instance.client;
+import 'auth_session.dart';
 
-  static Future<bool> isFavorite(String propertyId) async {
-    final uid = _db.auth.currentUser!.id;
+/// Favorites data access. The client is injected so tests can supply a fake.
+class FavoriteService {
+  FavoriteService(this._db);
+
+  final SupabaseClient _db;
+
+  Future<bool> isFavorite(String propertyId) async {
+    final uid = AuthSession.idOrNull();
+    if (uid == null) return false;
     final row = await _db
         .from('favorites')
         .select('property_id')
@@ -14,19 +20,26 @@ class FavoriteService {
     return row != null;
   }
 
-  static Future<void> toggle(String propertyId) async {
-    final uid = _db.auth.currentUser!.id;
+  Future<void> toggle(String propertyId) async {
+    final uid = AuthSession.idOrNull();
+    if (uid == null) return;
     if (await isFavorite(propertyId)) {
-      await _db.from('favorites').delete()
-          .eq('user_id', uid).eq('property_id', propertyId);
+      await _db
+          .from('favorites')
+          .delete()
+          .eq('user_id', uid)
+          .eq('property_id', propertyId);
     } else {
-      await _db.from('favorites')
-          .insert({'user_id': uid, 'property_id': propertyId});
+      await _db.from('favorites').insert({
+        'user_id': uid,
+        'property_id': propertyId,
+      });
     }
   }
 
-  static Future<List<Map<String, dynamic>>> myFavorites() async {
-    final uid = _db.auth.currentUser!.id;
+  Future<List<Map<String, dynamic>>> myFavorites() async {
+    final uid = AuthSession.idOrNull();
+    if (uid == null) return const [];
     final rows = await _db
         .from('favorites')
         .select('created_at, properties(*)')

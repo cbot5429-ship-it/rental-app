@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../main.dart' show supabase;
+import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import '../widgets/common/app_components.dart';
 
 // ============================================================
 // LOGIN SCREEN
@@ -14,9 +18,11 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   bool _loading = false;
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
@@ -26,7 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _signIn() async {
-    if (_emailCtrl.text.isEmpty || _passCtrl.text.isEmpty) return;
+    if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
       await supabase.auth.signInWithPassword(
@@ -35,8 +41,8 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } on AuthException catch (e) {
       _showError(e.message);
-    } catch (e) {
-      _showError('Something went wrong: $e');
+    } catch (_) {
+      _showError('Something went wrong. Please try again.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -50,91 +56,128 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await supabase.auth.resetPasswordForEmail(_emailCtrl.text.trim());
       _showInfo('Password reset link sent. Check your email.');
-    } catch (e) {
-      _showError('$e');
+    } catch (_) {
+      _showError('Could not send the reset email.');
     }
   }
 
-  void _showError(String msg) {
+  void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.red.shade700),
-    );
+    showErrorSnack(context, message);
   }
 
-  void _showInfo(String msg) {
+  void _showInfo(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
+    showSuccessSnack(context, message);
   }
 
   @override
   Widget build(BuildContext context) {
+    final scheme = context.colors;
+    final text = context.texts;
+
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.home_work,
-                    size: 72, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(height: 16),
-                const Text('Rental App',
-                    style: TextStyle(
-                        fontSize: 28, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                const Text('Find and manage rental properties'),
-                const SizedBox(height: 32),
-                TextField(
-                  controller: _emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                    prefixIcon: Icon(Icons.email_outlined),
-                    border: OutlineInputBorder(),
+          child: AppContent(
+            maxWidth: 420,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const AppLogo(size: 88),
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    'Rental App',
+                    style: text.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _passCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Password',
-                    prefixIcon: Icon(Icons.lock_outline),
-                    border: OutlineInputBorder(),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Find and manage rental properties',
+                    textAlign: TextAlign.center,
+                    style: text.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: FilledButton(
-                    onPressed: _loading ? null : _signIn,
-                    child: _loading
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Login'),
+                  const SizedBox(height: AppSpacing.xxl),
+                  Form(
+                    key: _formKey,
+                    child: Column(
+                      children: [
+                        TextFormField(
+                          controller: _emailCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          validator: (v) => FormValidators.combine([
+                            FormValidators.required,
+                            FormValidators.email,
+                          ], v),
+                          decoration: const InputDecoration(
+                            labelText: 'Email',
+                            prefixIcon: Icon(Icons.email_outlined),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                        TextFormField(
+                          controller: _passCtrl,
+                          obscureText: _obscurePassword,
+                          autofillHints: const [AutofillHints.password],
+                          onFieldSubmitted: (_) => _loading ? null : _signIn(),
+                          validator: FormValidators.required,
+                          decoration: InputDecoration(
+                            labelText: 'Password',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              tooltip: _obscurePassword
+                                  ? 'Show password'
+                                  : 'Hide password',
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: _sendPasswordReset,
-                  child: const Text('Forgot password?'),
-                ),
-                const Divider(height: 32),
-                TextButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SignUpScreen()),
+                  const SizedBox(height: AppSpacing.xl),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: FilledButton(
+                      onPressed: _loading ? null : _signIn,
+                      child: _loading
+                          ? SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: scheme.onPrimary,
+                              ),
+                            )
+                          : const Text('Login'),
+                    ),
                   ),
-                  child: const Text("Don't have an account? Sign up"),
-                ),
-              ],
+                  const SizedBox(height: AppSpacing.sm),
+                  TextButton(
+                    onPressed: _sendPasswordReset,
+                    child: const Text('Forgot password?'),
+                  ),
+                  Divider(height: AppSpacing.xxl, color: scheme.outlineVariant),
+                  TextButton(
+                    onPressed: () => context.go('/signup'),
+                    child: const Text("Don't have an account? Sign up"),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -154,13 +197,27 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
+  final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   bool _loading = false;
+  bool _obscurePassword = true;
+  int _passwordScore = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _passCtrl.addListener(_updateStrength);
+  }
+
+  void _updateStrength() => setState(
+    () => _passwordScore = FormValidators.passwordScore(_passCtrl.text),
+  );
 
   @override
   void dispose() {
+    _passCtrl.removeListener(_updateStrength);
     _nameCtrl.dispose();
     _emailCtrl.dispose();
     _passCtrl.dispose();
@@ -168,16 +225,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
   }
 
   Future<void> _signUp() async {
-    if (_nameCtrl.text.isEmpty ||
-        _emailCtrl.text.isEmpty ||
-        _passCtrl.text.isEmpty) {
-      _showError('Fill in all fields');
-      return;
-    }
-    if (_passCtrl.text.length < 6) {
-      _showError('Password must be at least 6 characters');
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
+
     setState(() => _loading = true);
     try {
       final res = await supabase.auth.signUp(
@@ -187,87 +236,142 @@ class _SignUpScreenState extends State<SignUpScreen> {
       );
 
       if (res.session == null) {
+        // Stay on this screen: popping here would leave the URL on /signup
+        // while the router stack moved back, which desyncs browser history.
         _showInfo(
-            'Account created. Check your email to confirm before logging in.');
-        if (mounted) Navigator.pop(context);
-      } else {
-        if (mounted) Navigator.pop(context);
+          'Account created. Check your email to confirm before logging in.',
+        );
+      }
+      if (res.session != null) {
+        // Navigate declaratively instead of popping: the URL and router stack
+        // must change together, and any overlay on this route is disposed as
+        // part of the route change.
+        final from = GoRouterState.of(context).uri.queryParameters['from'];
+        final destination =
+            (from != null && from.startsWith('/') && !from.startsWith('//'))
+            ? from
+            : '/home';
+        if (mounted) context.go(destination);
       }
     } on AuthException catch (e) {
       _showError(e.message);
-    } catch (e) {
-      _showError('$e');
+    } catch (_) {
+      _showError('Something went wrong. Please try again.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  void _showError(String msg) {
+  void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: Colors.red.shade700),
-    );
+    showErrorSnack(context, message);
   }
 
-  void _showInfo(String msg) {
+  void _showInfo(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
+    showSuccessSnack(context, message);
   }
 
   @override
   Widget build(BuildContext context) {
+    final scheme = context.colors;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Create Account')),
+      appBar: AppBar(
+        title: Row(
+          children: [
+            const AppLogo(size: 28),
+            const SizedBox(width: AppSpacing.sm),
+            const Text('Create Account'),
+          ],
+        ),
+      ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              TextField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Full Name',
-                  prefixIcon: Icon(Icons.person_outline),
-                  border: OutlineInputBorder(),
+        child: AppContent(
+          maxWidth: 420,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Column(
+              children: [
+                Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      TextFormField(
+                        controller: _nameCtrl,
+                        textCapitalization: TextCapitalization.words,
+                        validator: FormValidators.required,
+                        decoration: const InputDecoration(
+                          labelText: 'Full Name',
+                          prefixIcon: Icon(Icons.person_outline),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      TextFormField(
+                        controller: _emailCtrl,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        validator: (v) => FormValidators.combine([
+                          FormValidators.required,
+                          FormValidators.email,
+                        ], v),
+                        decoration: const InputDecoration(
+                          labelText: 'Email',
+                          prefixIcon: Icon(Icons.email_outlined),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      TextFormField(
+                        controller: _passCtrl,
+                        obscureText: _obscurePassword,
+                        autofillHints: const [AutofillHints.newPassword],
+                        onFieldSubmitted: (_) => _loading ? null : _signUp(),
+                        validator: (v) => FormValidators.combine([
+                          FormValidators.required,
+                          FormValidators.passwordStrong,
+                        ], v),
+                        decoration: InputDecoration(
+                          labelText: 'Password (min 6 chars)',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          suffixIcon: IconButton(
+                            tooltip: _obscurePassword
+                                ? 'Show password'
+                                : 'Hide password',
+                            icon: Icon(
+                              _obscurePassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                            onPressed: () => setState(
+                              () => _obscurePassword = !_obscurePassword,
+                            ),
+                          ),
+                        ),
+                      ),
+                      PasswordStrengthMeter(score: _passwordScore),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  prefixIcon: Icon(Icons.email_outlined),
-                  border: OutlineInputBorder(),
+                const SizedBox(height: AppSpacing.xl),
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: FilledButton(
+                    onPressed: _loading ? null : _signUp,
+                    child: _loading
+                        ? SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: scheme.onPrimary,
+                            ),
+                          )
+                        : const Text('Create Account'),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _passCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Password (min 6 chars)',
-                  prefixIcon: Icon(Icons.lock_outline),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton(
-                  onPressed: _loading ? null : _signUp,
-                  child: _loading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Text('Create Account'),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
