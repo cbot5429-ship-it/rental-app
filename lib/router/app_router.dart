@@ -53,6 +53,10 @@ final GoRouter appRouter = GoRouter(
     final location = state.matchedLocation;
     final loggingIn = location == '/login' || location == '/signup';
 
+    // A stale recovery flag must never trap a signed-out user.
+    if (!loggedIn) {
+      passwordRecoveryMode.value = false;
+    }
     if (passwordRecoveryMode.value && location != '/reset-password') {
       return '/reset-password';
     }
