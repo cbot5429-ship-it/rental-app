@@ -45,6 +45,9 @@ class FavoriteService {
         .select('created_at, properties(*)')
         .eq('user_id', uid)
         .order('created_at', ascending: false);
-    return rows.map((r) => r['properties'] as Map<String, dynamic>).toList();
+    return rows
+        .map((r) => r['properties'])
+        .whereType<Map<String, dynamic>>()
+        .toList();
   }
 }

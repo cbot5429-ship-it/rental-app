@@ -144,6 +144,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final profileAsync = ref.watch(profileProvider);
     profileAsync.whenData(_seedFrom);
 
+    if (profileAsync.hasError) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: const AppBackButton(),
+          title: const Text('My Profile'),
+        ),
+        body: AppErrorState(
+          message: profileAsync.error.toString(),
+          onRetry: () {
+            setState(() {
+              _loading = true;
+              _seeded = false;
+            });
+            ref.invalidate(profileProvider);
+          },
+        ),
+      );
+    }
+
     if (_loading) {
       return const Scaffold(body: AppLoading());
     }

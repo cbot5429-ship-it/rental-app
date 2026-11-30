@@ -196,7 +196,7 @@ class _OwnerDashboardScreenState extends ConsumerState<OwnerDashboardScreen>
                             ),
                             const SizedBox(height: AppSpacing.xxs),
                             Text(
-                              '${formatINR(property['price_per_month'] as num)}  •  '
+                              '${formatINR((property['price_per_month'] as num?) ?? 0)}  •  '
                               '${property['view_count'] ?? 0} views',
                               style: text.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,

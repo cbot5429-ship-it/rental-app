@@ -130,7 +130,8 @@ class AdminService {
 
   Future<List<AdminReport>> reports() async {
     final result = await _client.rpc('admin_reports');
-    return (result as List)
+    final list = result as List? ?? const [];
+    return list
         .whereType<Map>()
         .map((row) => AdminReport.fromJson(Map<String, dynamic>.from(row)))
         .toList();

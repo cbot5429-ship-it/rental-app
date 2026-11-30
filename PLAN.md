@@ -283,6 +283,13 @@ Applied and recorded migrations:
    - Inserts 24 curated listings keyed by stable title, so re-running does not duplicate
    - Normalizes `New Delhi` / `Delhi,India` to `Delhi`
 
+4. `fix_rls_initplan_and_fk_indexes` (applied 2026-11-30)
+   - Rewrote 6 RLS policies on `maintenance_requests` and `rental_requests` to use `(select auth.uid())`
+   - Added 10 covering indexes for unindexed foreign keys
+   - Dropped unused `properties_price_idx`
+5. `consolidate_properties_select_policies` (applied 2026-11-30)
+   - Consolidated duplicate authenticated SELECT policies on `properties` into one policy
+
 ### 4.2 Admin RPCs
 
 All admin data access goes through `AdminService` RPC calls:
@@ -1177,3 +1184,19 @@ End of file. Keep this document current.
   - hot reload / hot restart: skipped (no running app)
   - runtime errors: not checked
 - **Follow-ups:** None.
+
+### 2026-11-30 — Bug scan fixes (code + Supabase)
+
+- **Request:** Scan repo for bugs/errors and fix them in batches.
+- **Files changed:** `lib/services/favorite_service.dart`, `lib/services/message_service.dart`, `lib/services/admin_service.dart`, `lib/screens/compare_screen.dart`, `lib/screens/owner_dashboard_screen.dart`, `lib/screens/profile_screen.dart`, Supabase migrations (`fix_rls_initplan_and_fk_indexes`, `consolidate_properties_select_policies`), `PLAN.md`.
+- **Changes:**
+  - Hardened favorite, message, admin service casts against null.
+  - Guarded `price_per_month` casts in compare and owner dashboard.
+  - Fixed profile screen hang on provider error.
+  - Applied DB migration for RLS initplan fixes, FK indexes, unused index removal, and consolidated properties SELECT policies.
+- **Verification:**
+  - `dart format lib test`: OK
+  - `flutter analyze`: 0 errors, 73 infos
+  - `flutter test`: 34/34 passed
+  - Supabase advisors: security/performance improved (leaked password protection remains manual)
+- **Follow-ups:** Enable leaked-password protection in Supabase Auth settings.

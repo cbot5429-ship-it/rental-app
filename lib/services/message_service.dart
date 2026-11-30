@@ -24,7 +24,9 @@ class MessageService {
         .eq('owner_id', ownerId)
         .maybeSingle();
 
-    if (existing != null) return existing['id'] as String;
+    if (existing != null && existing['id'] != null) {
+      return existing['id'].toString();
+    }
 
     final created = await _db
         .from('conversations')
@@ -36,7 +38,10 @@ class MessageService {
         .select('id')
         .single();
 
-    return created['id'] as String;
+    if (created['id'] == null) {
+      throw StateError('Conversation was created but no id was returned');
+    }
+    return created['id'].toString();
   }
 
   /// All conversations involving the signed-in user.

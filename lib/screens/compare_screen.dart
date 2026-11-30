@@ -118,7 +118,7 @@ class CompareScreen extends ConsumerWidget {
                     const DataCell(Text('Price')),
                     ...properties.map(
                       (p) => DataCell(
-                        Text(formatINR(p['price_per_month'] as num)),
+                        Text(formatINR((p['price_per_month'] as num?) ?? 0)),
                       ),
                     ),
                   ],
