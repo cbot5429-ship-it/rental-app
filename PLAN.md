@@ -1162,3 +1162,18 @@ End of file. Keep this document current.
 - **Verification:**
   - `flutter build apk --release`: succeeded (58.9MB).
 - **Follow-ups:** None.
+
+
+### 2026-11-30 — Fix redirect loop after password recovery
+
+- **Request:** Logout on the deployed site caused "redirect loop detected" between /home, /reset-password, and /login.
+- **Files changed:** `lib/router/app_router.dart`.
+- **Changes:**
+  - Clear `passwordRecoveryMode` when the user is signed out, so a stale recovery flag can't trap a logged-out user.
+- **Verification:**
+  - `dart format lib test`: OK
+  - `flutter analyze --no-fatal-infos`: 0 warnings, 73 infos
+  - `flutter test`: 34/34 passed
+  - hot reload / hot restart: skipped (no running app)
+  - runtime errors: not checked
+- **Follow-ups:** None.
