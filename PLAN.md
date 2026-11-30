@@ -1149,3 +1149,16 @@ End of file. Keep this document current.
   - Counts verified via SQL.
   - All listings have >=3 images.
 - **Follow-ups:** None.
+
+
+### 2026-11-30 — App name and icon
+
+- **Request:** Use logo as app icon and rename app to "Rental Hub".
+- **Files changed:** `pubspec.yaml`, `android/app/src/main/AndroidManifest.xml`, `web/index.html`, generated mipmap icons.
+- **Changes:**
+  - Added flutter_launcher_icons config using assets/images/logo.jpg.
+  - Generated Android launcher icons (adaptive + legacy).
+  - Set Android label and web title to "Rental Hub".
+- **Verification:**
+  - `flutter build apk --release`: succeeded (58.9MB).
+- **Follow-ups:** None.
