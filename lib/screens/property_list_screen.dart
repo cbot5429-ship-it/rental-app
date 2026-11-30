@@ -9,6 +9,7 @@ import '../models/property.dart';
 import '../models/property_filter.dart';
 import '../providers/compare_providers.dart';
 import '../providers/favorites_providers.dart';
+import '../providers/profile_providers.dart';
 import '../providers/property_search_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -35,6 +36,7 @@ class _PropertyListScreenState extends ConsumerState<PropertyListScreen> {
   final _scrollController = ScrollController();
   bool _gridView = false;
   bool _showBackToTop = false;
+  bool _profilePromptShown = false;
 
   @override
   void initState() {
@@ -79,6 +81,30 @@ class _PropertyListScreenState extends ConsumerState<PropertyListScreen> {
     _saveSearch(_searchCtrl.text);
   }
 
+  Future<void> _promptCompleteProfile() async {
+    if (!mounted) return;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Complete your profile'),
+        content: const Text(
+          'Please add your name and phone number before browsing properties.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Later'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Complete profile'),
+          ),
+        ],
+      ),
+    );
+    if (go == true && mounted) context.go('/profile');
+  }
+
   Future<void> _openFilters() async {
     final current = ref.read(propertyFilterProvider);
     final result = await showFilterSheet(context, current);
@@ -118,6 +144,20 @@ class _PropertyListScreenState extends ConsumerState<PropertyListScreen> {
     ref.listen(favoritesProvider, (prev, next) {
       ref.invalidate(propertyListProvider);
     });
+
+    // Prompt signed-in users with an incomplete profile before browsing.
+    final profile = ref.watch(profileProvider).valueOrNull;
+    if (profile != null &&
+        !_profilePromptShown &&
+        (profile.fullName == null ||
+            profile.fullName!.trim().isEmpty ||
+            profile.phone == null ||
+            profile.phone!.trim().isEmpty)) {
+      _profilePromptShown = true;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _promptCompleteProfile(),
+      );
+    }
 
     return Scaffold(
       appBar: AppBar(

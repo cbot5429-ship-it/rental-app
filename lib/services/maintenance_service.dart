@@ -2,6 +2,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth_session.dart';
 
+/// Thrown when a non-tenant tries to submit a maintenance request.
+class MaintenanceNotAllowed implements Exception {
+  const MaintenanceNotAllowed(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
 /// Maintenance request data access. Client-injected for testability.
 class MaintenanceService {
   MaintenanceService(this._db);
@@ -43,7 +51,9 @@ class MaintenanceService {
     if (uid == null) throw Exception('Not signed in');
     final tenant = await isTenant(propertyId);
     if (!tenant) {
-      throw Exception('Only current tenants can request maintenance');
+      throw const MaintenanceNotAllowed(
+        'Only current tenants can request maintenance',
+      );
     }
     await _db.from('maintenance_requests').insert({
       'property_id': propertyId,

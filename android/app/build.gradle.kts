@@ -7,7 +7,7 @@ plugins {
 android {
     namespace = "com.example.flutter_application_1"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // ndkVersion = flutter.ndkVersion // not needed; avoids large NDK download on low-memory machines
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

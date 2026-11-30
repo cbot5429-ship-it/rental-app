@@ -250,19 +250,42 @@ class _SignUpScreenState extends State<SignUpScreen> {
         );
       }
       if (res.session != null) {
-        // Navigate declaratively instead of popping: the URL and router stack
-        // must change together, and any overlay on this route is disposed as
-        // part of the route change.
+        // Do not auto-login after registration: sign out the freshly created
+        // session and send the user to the login screen so they sign in
+        // explicitly (session persistence is handled by Supabase afterwards).
+        await supabase.auth.signOut();
         if (!mounted) return;
-        final from = GoRouterState.of(context).uri.queryParameters['from'];
-        final destination =
-            (from != null && from.startsWith('/') && !from.startsWith('//'))
-            ? from
-            : '/home';
-        context.go(destination);
+        _showInfo('Account created. Please sign in to continue.');
+        context.go('/login');
       }
     } on AuthException catch (e) {
-      _showError(e.message);
+      final msg = e.message.toLowerCase();
+      if (msg.contains('already') || msg.contains('registered')) {
+        showAppSnack(
+          context,
+          'An account with this email already exists. Please sign in instead.',
+          kind: AppSnackKind.info,
+        );
+      } else if (msg.contains('invalid') ||
+          msg.contains('not allowed') ||
+          msg.contains('unsupported') ||
+          msg.contains('domain')) {
+        showAppSnack(
+          context,
+          'This email is not supported. Please use a different email address.',
+          kind: AppSnackKind.info,
+        );
+      } else if (msg.contains('sending mail') ||
+          msg.contains('mail') ||
+          msg.contains('smtp')) {
+        showAppSnack(
+          context,
+          'Could not send the confirmation email. The address may already be registered or not supported. Please try signing in or use a different email.',
+          kind: AppSnackKind.info,
+        );
+      } else {
+        _showError(e.message);
+      }
     } catch (_) {
       _showError('Something went wrong. Please try again.');
     } finally {

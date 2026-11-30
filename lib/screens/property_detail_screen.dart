@@ -201,7 +201,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
       showSuccessSnack(context, 'Maintenance request sent');
     } catch (error) {
       if (!mounted) return;
-      showErrorSnack(context, '$error');
+      showAppSnack(context, '$error', kind: AppSnackKind.info);
     }
   }
 

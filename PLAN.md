@@ -1011,3 +1011,141 @@ End of file. Keep this document current.
   - hot reload / hot restart: succeeded
   - runtime errors: none
 - **Follow-ups:** None.
+
+
+### 2026-11-29 — Profile completion prompt before browsing
+
+- **Request:** Prompt users to complete their profile before browsing properties.
+- **Files changed:** `lib/screens/property_list_screen.dart`.
+- **Changes:**
+  - Shows a dialog when a signed-in user's profile is missing name or phone.
+  - Offers "Later" or "Complete profile" (navigates to /profile).
+- **Verification:**
+  - `dart format lib test`: OK
+  - `flutter analyze --no-fatal-infos`: 0 warnings, 70 infos
+  - `flutter test`: 34/34 passed
+  - app served: HTTP 200 (DTD unavailable for this background run)
+  - runtime errors: not checked (DTD unavailable)
+- **Follow-ups:** None.
+
+
+### 2026-11-29 — Registration requires explicit login
+
+- **Request:** After registering, send the user to the login screen instead of auto-logging them in.
+- **Files changed:** `lib/screens/auth_screens.dart`.
+- **Changes:**
+  - On successful signup with a session, the session is signed out and the user is redirected to `/login` with a "please sign in" message.
+  - Supabase continues to persist the session after an explicit login.
+- **Verification:**
+  - `dart format lib test`: OK
+  - `flutter analyze --no-fatal-infos`: 0 warnings, 70 infos
+  - `flutter test`: 34/34 passed
+  - hot reload / hot restart: succeeded
+  - runtime errors: none
+- **Follow-ups:** None.
+
+
+### 2026-11-29 — Friendlier error messaging
+
+- **Request:** Temp/unsupported emails and non-tenant maintenance attempts showed hard errors; make them informational messages.
+- **Files changed:** `lib/screens/auth_screens.dart`, `lib/screens/property_detail_screen.dart`.
+- **Changes:**
+  - Signup maps invalid/unsupported/domain-related Auth errors to "This email is not supported. Please use a different email address." shown as an info snack.
+  - Maintenance-not-tenant failure is shown as an info snack instead of an error.
+- **Verification:**
+  - `dart format lib test`: OK
+  - `flutter analyze --no-fatal-infos`: 0 warnings, 71 infos
+  - `flutter test`: 34/34 passed
+  - hot reload / hot restart: succeeded
+  - runtime errors: none
+- **Follow-ups:** If Supabase returns a different message for disposable domains, adjust the keyword match.
+
+
+### 2026-11-29 — Friendlier signup email errors
+
+- **Request:** Signup with temp/unsupported emails surfaced "unexpected error error sending mail".
+- **Files changed:** `lib/screens/auth_screens.dart`.
+- **Changes:**
+  - Mapped mail/SMTP sending failures to an info message: "Could not send the confirmation email. Please try again later or use a different email address."
+- **Verification:**
+  - `dart format lib test`: OK
+  - `flutter analyze --no-fatal-infos`: 0 warnings, 72 infos
+  - `flutter test`: 34/34 passed
+  - hot reload / hot restart: succeeded
+  - runtime errors: none
+- **Follow-ups:** If email delivery keeps failing, configure custom SMTP in Supabase (Project Settings -> Auth -> SMTP) or disable email confirmation for testing.
+
+
+### 2026-11-29 — Existing-account signup message
+
+- **Request:** Registering with an already-existing email showed an error; make it a friendly message.
+- **Files changed:** `lib/screens/auth_screens.dart`.
+- **Changes:**
+  - Signup errors mentioning "already"/"registered" now show: "An account with this email already exists. Please sign in instead."
+- **Verification:**
+  - `dart format lib test`: OK
+  - `flutter analyze --no-fatal-infos`: 0 warnings, 73 infos
+  - `flutter test`: 34/34 passed
+  - hot reload / hot restart: succeeded
+  - runtime errors: none
+- **Follow-ups:** None.
+
+
+### 2026-11-29 — Signup email failure messaging
+
+- **Request:** Registering with an existing email surfaced "unexpected failure sending mail".
+- **Files changed:** `lib/screens/auth_screens.dart`.
+- **Changes:**
+  - Mail/SMTP sending failures now show: "Could not send the confirmation email. The address may already be registered or not supported. Please try signing in or use a different email."
+- **Verification:**
+  - `dart format lib test`: OK
+  - `flutter analyze --no-fatal-infos`: 0 warnings, 73 infos
+  - `flutter test`: 34/34 passed
+  - hot reload / hot restart: succeeded
+  - runtime errors: none
+- **Follow-ups:** Consider disabling email confirmation in Supabase for testing, or configuring custom SMTP.
+
+
+### 2026-11-29 — Web load performance
+
+- **Request:** App loads too slowly on phone browser.
+- **Files changed:** `pubspec.yaml` (removed unused deps).
+- **Changes:**
+  - Removed unused runtime/build dependencies (get_it, freezed, json_serializable, riverpod_generator, build_runner, etc.).
+  - Documented release-build + compressed-serving workflow for phone testing.
+- **Verification:**
+  - `dart format lib test`: OK
+  - `flutter analyze --no-fatal-infos`: 0 warnings, 73 infos
+  - `flutter test`: 34/34 passed
+  - hot reload / hot restart: succeeded
+  - runtime errors: none
+- **Follow-ups:** Use a release build + gzip/brotli server for phone testing; see quick reference.
+
+
+### 2026-11-29 — Maintenance message cleanup
+
+- **Request:** Remove "Exception:" prefix from the non-tenant maintenance message.
+- **Files changed:** `lib/services/maintenance_service.dart`.
+- **Changes:**
+  - Added `MaintenanceNotAllowed` exception whose `toString()` returns the plain message.
+  - `submitRequest` now throws `MaintenanceNotAllowed` instead of `Exception`.
+- **Verification:**
+  - `dart format lib test`: OK
+  - `flutter analyze --no-fatal-infos`: 0 warnings, 73 infos
+  - `flutter test`: 34/34 passed
+  - hot reload / hot restart: skipped (no running app)
+  - runtime errors: not checked
+- **Follow-ups:** None.
+
+
+### 2026-11-29 — Balanced property catalog
+
+- **Request:** Populate app with more properties to balance categories.
+- **Files changed:** `supabase/migrations/` (new migrations `seed2_rent_chunk`, `seed2_buy_commercial_chunk`).
+- **Changes:**
+  - Added 3 rent, 15 buy, 15 commercial listings (33 total), all with 3+ images, descriptions, amenities.
+  - Catalog now: 30 rent, 25 buy, 25 commercial (80 total).
+- **Verification:**
+  - Counts verified via SQL.
+  - All listings have >=3 images.
+- **Follow-ups:** None.
